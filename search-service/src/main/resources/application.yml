@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: search-service
+
+server:
+  port: ${SERVER_PORT:8080}
+
+opensearch:
+  host: ${OPENSEARCH_HOST:localhost}
+  port: ${OPENSEARCH_PORT:9200}
+  scheme: ${OPENSEARCH_SCHEME:http}
+  username: ${OPENSEARCH_USERNAME:}
+  password: ${OPENSEARCH_PASSWORD:}
+  index: ${OPENSEARCH_INDEX:news_articles}
