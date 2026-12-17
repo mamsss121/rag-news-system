@@ -33,7 +33,7 @@ public class CommonAutoConfiguration {
     @ConditionalOnMissingBean
     public NewsIndexManager newsIndexManager(OpenSearchClient client, OpenSearchProperties props,
                                              EmbeddingService embeddingService) {
-        return new NewsIndexManager(client, props.index(), embeddingService.dimension());
+        return new NewsIndexManager(client, props.index(), embeddingService.dimension(), props.startupTimeout());
     }
 
     /** Creates the news index on startup if it is missing (idempotent, safe for both services). */

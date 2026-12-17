@@ -1,0 +1,18 @@
+{
+  "response": {
+    "status": "ok",
+    "results": [
+      {
+        "webTitle": "Floods devastate coastal towns",
+        "webUrl": "https://www.theguardian.com/world/floods",
+        "webPublicationDate": "2025-01-15T06:30:00Z",
+        "fields": { "trailText": "<p>Thousands were <strong>forced</strong> from their homes</p>" }
+      },
+      {
+        "webTitle": "Article with no fields block",
+        "webUrl": "https://www.theguardian.com/world/no-fields",
+        "webPublicationDate": "not a date"
+      }
+    ]
+  }
+}

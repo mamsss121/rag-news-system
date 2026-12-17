@@ -3,6 +3,9 @@ spring:
     name: news-ingestion-service
   main:
     web-application-type: none
+  config:
+    # News sources live outside the jar so they can be changed without a rebuild.
+    import: "optional:file:${SOURCES_CONFIG:config/sources.yaml}"
 
 opensearch:
   host: ${OPENSEARCH_HOST:localhost}
@@ -11,3 +14,21 @@ opensearch:
   username: ${OPENSEARCH_USERNAME:}
   password: ${OPENSEARCH_PASSWORD:}
   index: ${OPENSEARCH_INDEX:news_articles}
+
+ingestion:
+  run-on-startup: ${INGESTION_RUN_ON_STARTUP:false}
+  http:
+    connect-timeout: 10s
+    read-timeout: 30s
+  retry:
+    max-attempts: 3
+    initial-backoff: 2s
+    multiplier: 2.0
+  sentiment:
+    threshold: 2
+  metrics:
+    file: ${METRICS_FILE:data/metrics.json}
+
+logging:
+  level:
+    com.ragnews: INFO

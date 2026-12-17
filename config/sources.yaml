@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# News API sources for the ingestion service.
+#
+# To add a new source, append a block below. No code changes are needed.
+#
+#   name             Unique name; stored in the "source" field of every article.
+#   enabled          Optional, default true. Set false to switch a source off.
+#   url              Endpoint to call with HTTP GET.
+#   params           Query parameters. ${ENV_VAR} and ${ENV_VAR:default} are resolved
+#                    from the environment, so secrets never live in this file.
+#   headers          Optional HTTP headers (for APIs that take the key in a header).
+#   schedule         Spring cron expression: second minute hour day month weekday.
+#   articlesPath     JSONPath to the array of articles in the response.
+#   responseMapping  JSONPath of each field, relative to one article.
+#                    title is required; content, url and timestamp are optional.
+# ---------------------------------------------------------------------------
+sources:
+  - name: "NewsAPI"
+    url: "https://newsapi.org/v2/top-headlines"
+    params:
+      country: "us"
+      pageSize: "100"
+      apiKey: "${NEWS_API_KEY:}"
+    schedule: "0 0 8 * * *"        # every day at 08:00
+    articlesPath: "$.articles"
+    responseMapping:
+      title: "$.title"
+      content: "$.description"
+      url: "$.url"
+      timestamp: "$.publishedAt"
+
+  - name: "TheGuardian"
+    url: "https://content.guardianapis.com/search"
+    params:
+      api-key: "${GUARDIAN_API_KEY:}"
+      show-fields: "trailText"
+      order-by: "newest"
+      page-size: "50"
+    schedule: "0 15 8 * * *"       # every day at 08:15
+    articlesPath: "$.response.results"
+    responseMapping:
+      title: "$.webTitle"
+      content: "$.fields.trailText"
+      url: "$.webUrl"
+      timestamp: "$.webPublicationDate"
+
+  # Example: one more source is just another block.
+  # - name: "GNews"
+  #   url: "https://gnews.io/api/v4/top-headlines"
+  #   params: { lang: "en", max: "50", apikey: "${GNEWS_API_KEY:}" }
+  #   schedule: "0 30 8 * * *"
+  #   articlesPath: "$.articles"
+  #   responseMapping:
+  #     title: "$.title"
+  #     content: "$.description"
+  #     url: "$.url"
+  #     timestamp: "$.publishedAt"
