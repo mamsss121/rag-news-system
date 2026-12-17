@@ -12,3 +12,8 @@ opensearch:
   username: ${OPENSEARCH_USERNAME:}
   password: ${OPENSEARCH_PASSWORD:}
   index: ${OPENSEARCH_INDEX:news_articles}
+
+search:
+  default-size: 10
+  max-size: 50
+  max-query-length: 500
