@@ -137,7 +137,8 @@ Retry policy, HTTP timeouts, the sentiment threshold and search limits are set i
 | Parameter | Required | Description |
 |---|---|---|
 | `q` | yes | Free-text query, up to 500 characters |
-| `size` | no | Number of results, 1–50, default 10 |
+| `page` | no | Page number, starting at 1 (default 1) |
+| `size` | no | Results per page, 1–50, default 10 |
 
 ```bash
 curl "localhost:8080/search?q=stock%20market%20crash&size=1"
@@ -146,7 +147,12 @@ curl "localhost:8080/search?q=stock%20market%20crash&size=1"
 ```json
 {
   "query": "stock market crash",
+  "page": 1,
+  "size": 1,
   "count": 1,
+  "total": 83,
+  "totalPages": 83,
+  "hasNext": true,
   "results": [
     {
       "id": "07ce5eae10a3de46…",
@@ -162,13 +168,15 @@ curl "localhost:8080/search?q=stock%20market%20crash&size=1"
 }
 ```
 
-Results are ordered by `score`, the cosine similarity between the query and the article mapped to the range 0–1. A score of 1 means the same meaning and 0.5 means unrelated; good matches between a short query and a headline typically score 0.65–0.80. The search always returns the `size` nearest articles, so when nothing in the index is really about the query, the results are only loosely related and their scores sit near 0.6.
+Results are ordered by `score`, the cosine similarity between the query and the article mapped to the range 0–1. A score of 1 means the same meaning and 0.5 means unrelated; good matches between a short query and a headline typically score 0.65–0.80. The search always returns the nearest articles, so when nothing in the index is really about the query, the results are only loosely related and their scores sit near 0.6.
+
+**Pagination:** `page=2&size=10` returns results 11–20. `count` is the number of results on this page, `total` the number available across all pages, and `hasNext` tells whether to ask for another page. A page past the last result returns an empty list. Up to the 200 nearest articles can be paged through (`search.max-results`). Every page is cut from that same list, because k-NN search is approximate and using a different depth per page could repeat or skip articles. `total` therefore counts reachable articles, not how many are truly about the query.
 
 **Errors** use the standard problem format (`application/problem+json`):
 
 | Status | When |
 |---|---|
-| 400 | `q` missing or blank, query too long, `size` outside 1–50 or not a number |
+| 400 | `q` missing or blank, query too long, `size` outside 1–50, `page` below 1 or past the 200-result limit, or either one not a number |
 | 503 | OpenSearch unreachable; recovers automatically once OpenSearch is back |
 
 Health check: `GET /actuator/health`.
@@ -221,7 +229,7 @@ A failure in one source is logged and counted but never stops the other sources.
 
 **Index mapping** (`common/src/main/resources/news-index-mapping.json`): `title` and `content` are `text`; `source`, `sentiment` and `url` are `keyword`; `timestamp` is `date`; `embedding` is a `knn_vector` (384 dimensions, HNSW, Lucene engine, cosine similarity). The index is created at startup if it does not exist. Both services wait up to 90 s for OpenSearch to be reachable first.
 
-**Search:** the query is embedded with the same model, and OpenSearch's k-NN query returns the `size` nearest article vectors.
+**Search:** the query is embedded with the same model, and OpenSearch's k-NN query returns the nearest article vectors, from which the requested page is cut.
 
 ---
 
@@ -242,7 +250,7 @@ A failure in one source is logged and counted but never stops the other sources.
 - **Short texts.** NewsAPI's free tier and The Guardian return only a title and a summary, so embeddings and sentiment are based on those, not the full article.
 - **NewsAPI free tier:** 100 requests a day; for development only.
 - **OpenSearch runs without security** in `docker-compose.yml` (no TLS, no auth). That is for local development only; the services already support `https` and basic auth through the `OPENSEARCH_*` variables.
-- **No relevance cut-off:** k-NN always returns `size` results, even when none is close to the query.
+- **No relevance cut-off:** k-NN always returns the nearest articles, even when none is close to the query.
 
 ---
 
@@ -256,7 +264,7 @@ mvn test
 |---|---|
 | `common` | Embedding vector size; similar texts score higher than unrelated ones |
 | `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, metrics file and restart persistence, sources config validation |
-| `search-service` | Response shape, `size` handling, 400 and 503 errors |
+| `search-service` | Response shape, paging, 400 and 503 errors |
 
 Some `WARN` and `ERROR` log lines during the tests are expected: the tests simulate failing APIs and misspelled config on purpose.
 

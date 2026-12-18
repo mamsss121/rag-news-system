@@ -3,6 +3,7 @@ package com.ragnews.search.api;
 import com.ragnews.common.model.Sentiment;
 import com.ragnews.search.config.SearchProperties;
 import com.ragnews.search.service.NewsSearchService;
+import com.ragnews.search.service.SearchPage;
 import com.ragnews.search.service.SearchResult;
 import com.ragnews.search.service.SearchUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,21 +31,26 @@ class SearchControllerTest {
 
     @BeforeEach
     void setUp() {
-        SearchController controller = new SearchController(searchService, new SearchProperties(10, 50, 500));
+        SearchController controller = new SearchController(searchService, new SearchProperties(10, 50, 200, 500));
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new ApiExceptionHandler()).build();
     }
 
     @Test
     void returnsRankedResults() throws Exception {
-        when(searchService.search("stock market crash", 10)).thenReturn(List.of(
+        when(searchService.search("stock market crash", 1, 10)).thenReturn(new SearchPage(1, List.of(
                 new SearchResult("id1", "Shares plunge on Wall Street", "Markets fell sharply.",
                         "https://example.com/1", "NewsAPI", Instant.parse("2025-01-15T08:00:00Z"),
-                        Sentiment.NEGATIVE, 0.83)));
+                        Sentiment.NEGATIVE, 0.83))));
 
         mvc.perform(get("/search").param("q", "  stock market crash "))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.query").value("stock market crash"))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(10))
                 .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.hasNext").value(false))
                 .andExpect(jsonPath("$.results[0].title").value("Shares plunge on Wall Street"))
                 .andExpect(jsonPath("$.results[0].sentiment").value("negative"))
                 .andExpect(jsonPath("$.results[0].score").value(0.83))
@@ -52,10 +58,28 @@ class SearchControllerTest {
     }
 
     @Test
-    void passesRequestedSize() throws Exception {
-        when(searchService.search(anyString(), anyInt())).thenReturn(List.of());
-        mvc.perform(get("/search").param("q", "elections").param("size", "3")).andExpect(status().isOk());
-        verify(searchService).search("elections", 3);
+    void passesPageAndSizeAndReportsPaging() throws Exception {
+        when(searchService.search(anyString(), anyInt(), anyInt())).thenReturn(new SearchPage(7, List.of()));
+
+        mvc.perform(get("/search").param("q", "elections").param("page", "2").param("size", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        verify(searchService).search("elections", 2, 3);
+
+        mvc.perform(get("/search").param("q", "elections").param("page", "3").param("size", "3"))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
+    void rejectsInvalidPagesWith400() throws Exception {
+        mvc.perform(get("/search").param("q", "x").param("page", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/search").param("q", "x").param("page", "abc")).andExpect(status().isBadRequest());
+        // 200 reachable results at size 10 = 20 pages
+        mvc.perform(get("/search").param("q", "x").param("page", "21")).andExpect(status().isBadRequest());
+        mvc.perform(get("/search").param("q", "x").param("page", "2147483647")).andExpect(status().isBadRequest());
+        verifyNoInteractions(searchService);
     }
 
     @Test
@@ -72,7 +96,7 @@ class SearchControllerTest {
 
     @Test
     void returns503WhenOpenSearchIsDown() throws Exception {
-        when(searchService.search(anyString(), anyInt()))
+        when(searchService.search(anyString(), anyInt(), anyInt()))
                 .thenThrow(new SearchUnavailableException("down", null));
         mvc.perform(get("/search").param("q", "anything")).andExpect(status().isServiceUnavailable());
     }

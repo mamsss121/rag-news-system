@@ -22,4 +22,5 @@ opensearch:
 search:
   default-size: 10
   max-size: 50
+  max-results: 200
   max-query-length: 500
