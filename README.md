@@ -208,8 +208,8 @@ After **every** ingestion run, including failed ones, the ingestion service rewr
 |---|---|
 | `total_fetched` | Articles received from the APIs, before cleanup |
 | `positive_count` / `negative_count` / `neutral_count` | Articles classified, after removing deleted and duplicate entries |
-| `failed_requests` | API calls that still failed after all retries, plus responses that could not be parsed |
-| `total_indexed` / `index_failures` | Documents written to, or rejected by, OpenSearch |
+| `failed_requests` | News API calls that still failed after all retries, or whose response could not be parsed. Problems after that, such as OpenSearch being down, are not counted here |
+| `total_indexed` / `index_failures` | Fetched articles that were stored in OpenSearch / that could not be stored |
 | `sources` | The same counters per source, with the number of runs and the time of the last run |
 
 ---
@@ -263,7 +263,7 @@ mvn test
 | Module | Covered |
 |---|---|
 | `common` | Embedding vector size; similar texts score higher than unrelated ones |
-| `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, metrics file and restart persistence, sources config validation |
+| `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, API and indexing failures counted separately, metrics file and restart persistence, sources config validation |
 | `search-service` | Response shape, paging, 400 and 503 errors |
 
 Some `WARN` and `ERROR` log lines during the tests are expected: the tests simulate failing APIs and misspelled config on purpose.

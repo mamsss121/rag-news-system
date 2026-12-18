@@ -74,23 +74,10 @@ public class IngestionPipeline {
         Instant start = Instant.now(clock);
         RunStats stats = new RunStats(source.name());
         try {
-            String body = fetcher.fetch(source);
-            ArticleParser.ParseResult parsed = parser.parse(source, body, start);
-            stats.addFetched(parsed.received());
-            log.info("Source '{}': received {} article(s), {} usable after normalization",
-                    source.name(), parsed.received(), parsed.articles().size());
-
-            for (int from = 0; from < parsed.articles().size(); from += BATCH_SIZE) {
-                List<NewsArticle> batch = parsed.articles()
-                        .subList(from, Math.min(from + BATCH_SIZE, parsed.articles().size()));
-                processBatch(batch, stats);
+            List<NewsArticle> articles = fetchArticles(source, start, stats);
+            for (int from = 0; from < articles.size(); from += BATCH_SIZE) {
+                processBatch(source, articles.subList(from, Math.min(from + BATCH_SIZE, articles.size())), stats);
             }
-        } catch (FetchException | ParseException e) {
-            stats.addFailedRequest();
-            log.error("Source '{}': request failed: {}", source.name(), e.getMessage());
-        } catch (RuntimeException e) {
-            stats.addFailedRequest();
-            log.error("Source '{}': ingestion aborted by unexpected error", source.name(), e);
         } finally {
             metrics.record(stats);
             log.info("Source '{}' done in {} ms: {}", source.name(),
@@ -99,7 +86,43 @@ public class IngestionPipeline {
         return stats;
     }
 
-    private void processBatch(List<NewsArticle> batch, RunStats stats) {
+    /**
+     * Calls the source API and reads its response. Only failures in here count as
+     * {@code failed_requests}; the run then has no articles to process.
+     */
+    private List<NewsArticle> fetchArticles(SourceConfig source, Instant fetchedAt, RunStats stats) {
+        try {
+            String body = fetcher.fetch(source);
+            ArticleParser.ParseResult parsed = parser.parse(source, body, fetchedAt);
+            stats.addFetched(parsed.received());
+            log.info("Source '{}': received {} article(s), {} usable after normalization",
+                    source.name(), parsed.received(), parsed.articles().size());
+            return parsed.articles();
+        } catch (FetchException | ParseException e) {
+            stats.addFailedRequest();
+            log.error("Source '{}': request failed: {}", source.name(), e.getMessage());
+        } catch (RuntimeException e) {
+            stats.addFailedRequest();
+            log.error("Source '{}': request failed with an unexpected error", source.name(), e);
+        }
+        return List.of();
+    }
+
+    /**
+     * Processes one batch. If it fails, its articles count as {@code index_failures}, because they
+     * were fetched but not stored, and the next batch is still attempted.
+     */
+    private void processBatch(SourceConfig source, List<NewsArticle> batch, RunStats stats) {
+        try {
+            NewsWriter.WriteResult result = writer.write(toDocuments(batch, stats));
+            stats.addIndexed(result.indexed(), result.failed());
+        } catch (RuntimeException e) {
+            stats.addIndexed(0, batch.size());
+            log.error("Source '{}': could not store a batch of {} article(s)", source.name(), batch.size(), e);
+        }
+    }
+
+    private Map<String, NewsDocument> toDocuments(List<NewsArticle> batch, RunStats stats) {
         List<String> texts = batch.stream()
                 .map(a -> NewsDocument.embeddingText(a.title(), a.content()))
                 .toList();
@@ -113,7 +136,6 @@ public class IngestionPipeline {
             documents.put(a.id(), new NewsDocument(a.title(), a.content(), a.url(), a.source(),
                     a.timestamp(), sentiment, vectors.get(i)));
         }
-        NewsWriter.WriteResult result = writer.write(documents);
-        stats.addIndexed(result.indexed(), result.failed());
+        return documents;
     }
 }
