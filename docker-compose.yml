@@ -1,3 +1,13 @@
+# Full local stack: OpenSearch + ingestion service + search service.
+#   cp .env.example .env   # add your API keys
+#   docker compose up -d --build
+#   curl "localhost:8080/search?q=stock%20market"
+
+x-opensearch-env: &opensearch-env
+  OPENSEARCH_HOST: opensearch
+  OPENSEARCH_PORT: "9200"
+  OPENSEARCH_INDEX: ${OPENSEARCH_INDEX:-news_articles}
+
 services:
   opensearch:
     image: opensearchproject/opensearch:3.10.1
@@ -21,6 +31,53 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+
+  news-ingestion:
+    build:
+      context: .
+      args:
+        MODULE: news-ingestion-service
+    image: rag-news/news-ingestion-service:latest
+    container_name: rag-news-ingestion
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    env_file:
+      - path: .env          # NEWS_API_KEY, GUARDIAN_API_KEY, ...
+        required: false
+    environment:
+      <<: *opensearch-env
+      SOURCES_CONFIG: /app/config/sources.yaml
+      METRICS_FILE: /app/data/metrics.json
+      # Ingest once as soon as the container starts, then follow each source's cron schedule.
+      INGESTION_RUN_ON_STARTUP: ${INGESTION_RUN_ON_STARTUP:-true}
+      TZ: ${TZ:-UTC}        # time zone of the cron schedules
+    volumes:
+      - ./config:/app/config:ro   # edit sources.yaml on the host, then restart this service
+      - ./data:/app/data          # metrics.json is written here
+    restart: unless-stopped
+
+  search-service:
+    build:
+      context: .
+      args:
+        MODULE: search-service
+    image: rag-news/search-service:latest
+    container_name: rag-search
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    environment:
+      <<: *opensearch-env
+    ports:
+      - "${SEARCH_PORT:-8080}:8080"   # host port; override with SEARCH_PORT
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+    restart: unless-stopped
 
 volumes:
   opensearch-data:
