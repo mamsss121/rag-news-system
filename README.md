@@ -227,7 +227,7 @@ After **every** ingestion run, including failed ones, the ingestion service rewr
 
 A failure in one source is logged and counted but never stops the other sources. If a run of a source is still in progress when its next run is due, the new run is skipped.
 
-**Index mapping** (`common/src/main/resources/news-index-mapping.json`): `title` and `content` are `text`; `source`, `sentiment` and `url` are `keyword`; `timestamp` is `date`; `embedding` is a `knn_vector` (384 dimensions, HNSW, Lucene engine, cosine similarity). The index is created at startup if it does not exist. Both services wait up to 90 s for OpenSearch to be reachable first.
+**Index mapping** (`common/src/main/resources/news-index-mapping.json`): `title` and `content` are `text`; `source`, `sentiment` and `url` are `keyword`; `timestamp` is `date`; `embedding` is a `knn_vector` (384 dimensions, HNSW, Lucene engine, cosine similarity). The index is created at startup if it does not exist; if both services try at once, the second one waits until the index is ready and carries on. Both services wait up to 90 s for OpenSearch to be reachable first.
 
 **Search:** the query is embedded with the same model, and OpenSearch's k-NN query returns the nearest article vectors, from which the requested page is cut.
 
@@ -262,7 +262,7 @@ mvn test
 
 | Module | Covered |
 |---|---|
-| `common` | Embedding vector size; similar texts score higher than unrelated ones |
+| `common` | Embedding vector size; similar texts score higher than unrelated ones; concurrent index creation |
 | `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, API and indexing failures counted separately, metrics file and restart persistence, sources config validation |
 | `search-service` | Response shape, paging, 400 and 503 errors |
 

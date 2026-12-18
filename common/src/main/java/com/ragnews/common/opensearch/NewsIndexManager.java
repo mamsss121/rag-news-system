@@ -1,5 +1,7 @@
 package com.ragnews.common.opensearch;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.HealthStatus;
 import org.opensearch.client.opensearch.generic.Bodies;
@@ -20,6 +22,8 @@ public class NewsIndexManager {
 
     private static final Logger log = LoggerFactory.getLogger(NewsIndexManager.class);
     private static final String MAPPING_RESOURCE = "/news-index-mapping.json";
+    private static final String ALREADY_EXISTS = "resource_already_exists_exception";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final OpenSearchClient client;
     private final String index;
@@ -36,6 +40,9 @@ public class NewsIndexManager {
     /**
      * Creates the index if it is missing. Waits up to {@code startupTimeout} for OpenSearch to
      * become reachable, so the services can start while OpenSearch is still booting.
+     *
+     * <p>Both services do this at startup, so the other one may create the index between the check
+     * and the create request. That counts as success once the index is ready.
      */
     public void ensureIndex() {
         waitUntilReachable();
@@ -54,6 +61,11 @@ public class NewsIndexManager {
                     .build())) {
                 if (response.getStatus() >= 300) {
                     String error = response.getBody().map(b -> new String(b.bodyAsBytes(), StandardCharsets.UTF_8)).orElse("");
+                    if (ALREADY_EXISTS.equals(errorType(error))) {
+                        waitUntilIndexReady();
+                        log.info("OpenSearch index '{}' was created concurrently by another service", index);
+                        return;
+                    }
                     throw new IllegalStateException("Creating index '" + index + "' failed with HTTP "
                             + response.getStatus() + ": " + error);
                 }
@@ -81,6 +93,35 @@ public class NewsIndexManager {
                 sleep(delayMs);
                 delayMs = Math.min(delayMs * 2, 10_000);
             }
+        }
+    }
+
+    /** Waits up to {@code startupTimeout} until the index can serve reads and writes. */
+    private void waitUntilIndexReady() {
+        Instant deadline = Instant.now().plus(startupTimeout);
+        while (true) {
+            Exception failure = null;
+            try {
+                boolean timedOut = client.cluster().health(h -> h.index(index)
+                        .waitForStatus(HealthStatus.Yellow).timeout(t -> t.time("5s"))).timedOut();
+                if (!timedOut) return;
+            } catch (IOException | RuntimeException e) {
+                failure = e;
+            }
+            if (Instant.now().isAfter(deadline)) {
+                throw new IllegalStateException("OpenSearch index '" + index + "' exists but is not ready after "
+                        + startupTimeout.toSeconds() + "s", failure);
+            }
+            sleep(500);
+        }
+    }
+
+    /** The {@code error.type} of an OpenSearch error response, or an empty string if there is none. */
+    private static String errorType(String body) {
+        try {
+            return JSON.readTree(body).path("error").path("type").asText();
+        } catch (JsonProcessingException e) {
+            return "";
         }
     }
 
