@@ -1,0 +1,12 @@
+# Two sources with different response shapes, served by the local stub in IngestionIT.
+sources:
+  - name: "NewsAPI"
+    url: "${stub.url}/newsapi"
+    schedule: "0 0 0 1 1 *"
+    articlesPath: "$.articles"
+    responseMapping: { title: "$.title", content: "$.description", url: "$.url", timestamp: "$.publishedAt" }
+  - name: "TheGuardian"
+    url: "${stub.url}/guardian"
+    schedule: "0 0 0 1 1 *"
+    articlesPath: "$.response.results"
+    responseMapping: { title: "$.webTitle", content: "$.fields.trailText", url: "$.webUrl", timestamp: "$.webPublicationDate" }

@@ -64,7 +64,7 @@ Requirements: Java 21 and Maven 3.9. OpenSearch still runs in Docker.
 
 ```bash
 docker compose up -d opensearch
-mvn install                                     # build all modules and run the tests
+mvn install -DskipITs                           # build all modules and run the unit tests
 
 # ingestion (from the repository root, so config/sources.yaml is found)
 set -a; source .env; set +a
@@ -268,14 +268,26 @@ A failure in one source is logged and counted but never stops the other sources.
 ## Tests
 
 ```bash
-mvn test
+mvn test      # unit tests, no Docker needed
+mvn verify    # unit tests + integration tests, needs Docker running
 ```
+
+The integration tests (`*IT`) start their own temporary OpenSearch with Testcontainers and remove it afterwards, so they never touch the data of the running stack. Skip them with `-DskipITs`, or skip all tests with `-DskipTests`.
+
+**Unit tests**
 
 | Module | Covered |
 |---|---|
 | `common` | Embedding vector size; similar texts score higher than unrelated ones; concurrent index creation |
 | `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, API and indexing failures counted separately, metrics file and restart persistence, metrics endpoint, sources config validation |
 | `search-service` | Response shape, paging, 400 and 503 errors |
+
+**Integration tests**
+
+| Test | Covered, with a real OpenSearch |
+|---|---|
+| `IngestionIT` | Articles from both API formats stored complete, re-ingesting without duplicates, API and indexing failures counted separately, two services creating the index at the same time, dashboard and metrics endpoint. Only the news APIs are replaced, by a local stub |
+| `SearchIT` | Search by meaning without shared words, result fields, paging without repeats up to the result limit |
 
 Some `WARN` and `ERROR` log lines during the tests are expected: the tests simulate failing APIs and misspelled config on purpose.
 

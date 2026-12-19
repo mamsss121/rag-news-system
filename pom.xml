@@ -26,6 +26,9 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- -DskipTests skips all tests, -DskipITs only the integration tests that need Docker -->
+        <skipTests>false</skipTests>
+        <skipITs>${skipTests}</skipITs>
         <opensearch-java.version>3.11.0</opensearch-java.version>
         <langchain4j-embeddings.version>1.25.0-beta35</langchain4j-embeddings.version>
     </properties>
@@ -49,4 +52,19 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <configuration>
+                        <!-- Failsafe does not honour -DskipTests by itself -->
+                        <skip>${skipITs}</skip>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>
