@@ -7,6 +7,8 @@ spring:
 
 server:
   port: ${DASHBOARD_PORT:8081}   # metrics dashboard
+  # Browsers send the cookies of every app used on localhost, which can exceed the default 8KB
+  max-http-request-header-size: 64KB
 
 management:
   endpoints:
