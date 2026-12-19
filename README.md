@@ -42,6 +42,8 @@ Requirements: Docker with Compose v2 and about 3 GB of free memory for Docker.
    ```
    Expect one line per source, such as `Source 'NewsAPI' done in 1640 ms: fetched=33 positive=7 negative=12 neutral=14 indexed=33 …`.
 
+   (Ctrl+C stops following the logs; the services keep running.)
+
 4. **Search:**
    ```bash
    curl "localhost:8080/search?q=stock%20market%20crash&size=3"
