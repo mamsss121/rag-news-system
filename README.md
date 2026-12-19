@@ -46,6 +46,7 @@ Requirements: Docker with Compose v2 and about 3 GB of free memory for Docker.
    ```bash
    curl "localhost:8080/search?q=stock%20market%20crash&size=3"
    ```
+   Results depend on the day's news. The search always returns the nearest articles, so with only about 80 indexed after the first run, the lower-scored ones may be unrelated to the query.
 
 5. **Read the metrics:**
    ```bash
