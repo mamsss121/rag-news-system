@@ -52,6 +52,7 @@ Requirements: Docker with Compose v2 and about 3 GB of free memory for Docker.
    ```bash
    cat data/metrics.json
    ```
+   Or open the dashboard at http://localhost:8081.
 
 Stop with `docker compose down`. Indexed articles are kept in the `opensearch-data` volume; add `-v` to delete them too.
 
@@ -126,6 +127,7 @@ At startup each block is validated. A block with a missing required key, an inva
 | `OPENSEARCH_USERNAME` / `OPENSEARCH_PASSWORD` | – | both | Optional basic auth |
 | `OPENSEARCH_INDEX` | `news_articles` | both | Index name |
 | `SEARCH_PORT` | `8080` | Compose | Host port of the search API |
+| `DASHBOARD_PORT` | `8081` | ingestion, Compose | Port of the metrics dashboard |
 
 Retry policy, HTTP timeouts, the sentiment threshold and search limits are set in each service's `application.yml` (`ingestion.*`, `search.*`) and can be overridden the usual Spring Boot way.
 
@@ -208,10 +210,18 @@ After **every** ingestion run, including failed ones, the ingestion service rewr
 | Field | Meaning |
 |---|---|
 | `total_fetched` | Articles received from the APIs, before cleanup |
-| `positive_count` / `negative_count` / `neutral_count` | Articles classified, after removing deleted and duplicate entries |
+| `positive_count` / `negative_count` / `neutral_count` | Articles classified, after dropping deleted articles and duplicates within the same API response |
 | `failed_requests` | News API calls that still failed after all retries, or whose response could not be parsed. Problems after that, such as OpenSearch being down, are not counted here |
 | `total_indexed` / `index_failures` | Fetched articles that were stored in OpenSearch / that could not be stored |
 | `sources` | The same counters per source, with the number of runs and the time of the last run |
+
+All article counts include repeats: an article fetched again on a later run is counted again, although the index keeps only one copy. The totals are therefore higher than the number of articles in the index.
+
+### Dashboard
+
+The ingestion service shows these metrics at **http://localhost:8081**: totals, the sentiment split overall and per source, and a table with every number per source. The page updates every 15 seconds and works in light and dark mode. It is plain HTML, CSS and JavaScript served by the service itself, with no external libraries.
+
+The same data is available as JSON from `GET /metrics` on that port, in the format of `metrics.json`.
 
 ---
 
@@ -264,7 +274,7 @@ mvn test
 | Module | Covered |
 |---|---|
 | `common` | Embedding vector size; similar texts score higher than unrelated ones; concurrent index creation |
-| `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, API and indexing failures counted separately, metrics file and restart persistence, sources config validation |
+| `news-ingestion-service` | Parsing both API formats, text and date cleanup, sentiment and negation, retry and backoff rules, API and indexing failures counted separately, metrics file and restart persistence, metrics endpoint, sources config validation |
 | `search-service` | Response shape, paging, 400 and 503 errors |
 
 Some `WARN` and `ERROR` log lines during the tests are expected: the tests simulate failing APIs and misspelled config on purpose.
@@ -286,14 +296,15 @@ rag-news-system/
 │       ├── embedding/            #   EmbeddingService, MiniLmEmbeddingService
 │       └── opensearch/           #   client factory, index creation
 ├── news-ingestion-service/
-│   └── src/main/java/…/ingestion/
-│       ├── config/               #   sources.yaml loading and validation, settings
-│       ├── fetcher/              #   generic HTTP client, retry with backoff
-│       ├── parser/               #   JSONPath mapping, text and date normalization
-│       ├── sentiment/            #   SentimentAnalyzer, word-list implementation
-│       ├── storage/              #   bulk indexing
-│       ├── metrics/              #   counters, metrics.json writer
-│       └── pipeline/             #   per-source pipeline and cron scheduling
+│   ├── src/main/java/…/ingestion/
+│   │   ├── config/               #   sources.yaml loading and validation, settings
+│   │   ├── fetcher/              #   generic HTTP client, retry with backoff
+│   │   ├── parser/               #   JSONPath mapping, text and date normalization
+│   │   ├── sentiment/            #   SentimentAnalyzer, word-list implementation
+│   │   ├── storage/              #   bulk indexing
+│   │   ├── metrics/              #   counters, metrics.json writer, GET /metrics
+│   │   └── pipeline/             #   per-source pipeline and cron scheduling
+│   └── src/main/resources/static/  # metrics dashboard page
 └── search-service/
     └── src/main/java/…/search/
         ├── api/                  #   REST controller, errors
@@ -308,5 +319,5 @@ rag-news-system/
 | `HTTP 401 from 'NewsAPI'` or `'TheGuardian'` in the logs | The key is missing or wrong: check `.env`, then `docker compose up -d news-ingestion` to reload it |
 | `Waiting for OpenSearch to become available` | Normal for up to about 30 s while OpenSearch boots |
 | OpenSearch container exits right after starting | Give Docker more memory (at least 3 GB) |
-| Port 8080 or 9200 already in use | Stop the other process, or run with `SEARCH_PORT=8081 docker compose up -d` |
+| Port 8080, 8081 or 9200 already in use | Stop the other process. For the first two you can also pick another port: `SEARCH_PORT=8090 DASHBOARD_PORT=8091 docker compose up -d` |
 | A source is skipped at startup | Read the `Skipping source '…'` error: it names the bad or unknown key |

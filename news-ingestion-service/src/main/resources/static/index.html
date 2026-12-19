@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>News ingestion metrics</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>News ingestion metrics</h1>
+    <p id="updated" class="muted">Loading…</p>
+  </header>
+
+  <p id="problem" class="notice problem" role="alert" hidden></p>
+  <p id="empty" class="notice" hidden>No ingestion run yet. Numbers appear here after the first one.</p>
+
+  <div id="content" hidden>
+    <section class="tiles" aria-label="Totals">
+      <div class="card"><h2>Fetched</h2><p class="value" id="fetched"></p><p class="muted">articles received from the APIs</p></div>
+      <div class="card"><h2>Stored</h2><p class="value" id="indexed"></p><p class="muted">articles written to OpenSearch</p></div>
+      <div class="card"><h2>Not stored</h2><p class="value" id="index-failures"></p><p class="muted">articles lost after fetching</p></div>
+      <div class="card"><h2>Failed requests</h2><p class="value" id="failed-requests"></p><p class="muted" id="runs"></p></div>
+    </section>
+
+    <section class="card">
+      <h2>Sentiment</h2>
+      <p class="muted">Share of classified articles</p>
+      <ul class="legend" aria-hidden="true">
+        <li><i class="negative"></i>Negative</li>
+        <li><i class="neutral"></i>Neutral</li>
+        <li><i class="positive"></i>Positive</li>
+      </ul>
+      <div id="sentiment"></div>
+    </section>
+
+    <section class="card">
+      <h2>By source</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+          <tr>
+            <th scope="col">Source</th><th scope="col">Fetched</th><th scope="col">Negative</th>
+            <th scope="col">Neutral</th><th scope="col">Positive</th><th scope="col">Stored</th>
+            <th scope="col">Not stored</th><th scope="col">Failed requests</th>
+            <th scope="col">Runs</th><th scope="col">Last run</th>
+          </tr>
+          </thead>
+          <tbody id="sources"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="muted">Totals cover every run so far. An article fetched again on a later run is counted again,
+      so these numbers are higher than the number of articles in the search index.</p>
+  </div>
+</main>
+<div id="tooltip" role="presentation" hidden></div>
+<script src="dashboard.js"></script>
+</body>
+</html>

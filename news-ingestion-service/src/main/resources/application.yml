@@ -1,11 +1,18 @@
 spring:
   application:
     name: news-ingestion-service
-  main:
-    web-application-type: none
   config:
     # News sources live outside the jar so they can be changed without a rebuild.
     import: "optional:file:${SOURCES_CONFIG:config/sources.yaml}"
+
+server:
+  port: ${DASHBOARD_PORT:8081}   # metrics dashboard
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
 
 opensearch:
   host: ${OPENSEARCH_HOST:localhost}

@@ -21,12 +21,13 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <!-- Serves the metrics dashboard; also brings RestClient for calling the news APIs -->
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
-            <!-- RestClient for calling the news APIs -->
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-web</artifactId>
+            <!-- /actuator/health for the Docker health check -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
             <!-- JSONPath-based response mapping -->

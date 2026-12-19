@@ -1,5 +1,6 @@
 package com.ragnews.ingestion.metrics;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -64,6 +66,15 @@ public class MetricsRecorder {
 
     public synchronized MetricsSnapshot current() {
         return current;
+    }
+
+    /** Current metrics in the same JSON format as the metrics file. */
+    public String currentAsJson() {
+        try {
+            return mapper.writeValueAsString(current());
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException("Could not serialize metrics", e);
+        }
     }
 
     private MetricsSnapshot load() {

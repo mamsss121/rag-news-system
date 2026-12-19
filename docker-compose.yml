@@ -2,6 +2,7 @@
 #   cp .env.example .env   # add your API keys
 #   docker compose up -d --build
 #   curl "localhost:8080/search?q=stock%20market"
+#   open http://localhost:8081 for the metrics dashboard
 
 x-opensearch-env: &opensearch-env
   OPENSEARCH_HOST: opensearch
@@ -52,9 +53,18 @@ services:
       # Ingest once as soon as the container starts, then follow each source's cron schedule.
       INGESTION_RUN_ON_STARTUP: ${INGESTION_RUN_ON_STARTUP:-true}
       TZ: ${TZ:-UTC}        # time zone of the cron schedules
+      DASHBOARD_PORT: "8081"   # port inside the container; the host port is set below
+    ports:
+      - "${DASHBOARD_PORT:-8081}:8081"   # metrics dashboard; override with DASHBOARD_PORT
     volumes:
       - ./config:/app/config:ro   # edit sources.yaml on the host, then restart this service
       - ./data:/app/data          # metrics.json is written here
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
     restart: unless-stopped
 
   search-service:
